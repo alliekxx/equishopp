@@ -1,29 +1,103 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 
 function ProfileEdit() {
   const navigate = useNavigate();
-  const [name, setName] = useState('Иван Петров');
-  const [email, setEmail] = useState('ivan@example.com');
-  const [phone, setPhone] = useState('+7 (999) 123-45-67');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   
-  const handleSubmit = (e) => {
+  // Загружаем данные пользователя при загрузке страницы
+  useEffect(() => {
+    loadUserData();
+  }, []);
+  
+  const loadUserData = async () => {
+    try {
+      // Получаем текущего пользователя
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) {
+        throw new Error('Пользователь не найден');
+      }
+      
+      setEmail(user.email || '');
+      
+      // Загружаем профиль из таблицы profiles
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+      
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+      
+      if (profile) {
+        setName(profile.name || '');
+        setPhone(profile.phone || '');
+      }
+      
+    } catch (err) {
+      console.error('Ошибка загрузки:', err);
+      setError(err.message);
+    } finally {
+      setInitialLoading(false);
+    }
+  };
+  
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
     
-    // Имитация сохранения
-    setTimeout(() => {
+    try {
+      // Получаем текущего пользователя
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) {
+        throw new Error('Пользователь не найден');
+      }
+      
+      // Сохраняем данные в Supabase
+      const { error } = await supabase
+        .from('profiles')
+        .upsert({ 
+          id: user.id, 
+          name: name,
+          phone: phone,
+          updated_at: new Date()
+        });
+      
+      if (error) throw error;
+      
       setSaved(true);
-      setLoading(false);
       
       // Через 1.5 секунды возвращаемся в профиль
       setTimeout(() => {
         navigate('/profile');
       }, 1500);
-    }, 500);
+      
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
+  
+  if (initialLoading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <p className="text-gray-400">Загрузка...</p>
+      </div>
+    );
+  }
   
   return (
     <div>
@@ -34,6 +108,12 @@ function ProfileEdit() {
       </div>
 
       <div className="container mx-auto px-4 py-12 max-w-md">
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">
+            {error}
+          </div>
+        )}
+        
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <input
@@ -49,10 +129,11 @@ function ProfileEdit() {
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-stone-400 transition"
+              disabled
+              className="w-full px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-500"
               placeholder="Email"
             />
+            <p className="text-xs text-gray-400 mt-1">Email нельзя изменить</p>
           </div>
           
           <div>

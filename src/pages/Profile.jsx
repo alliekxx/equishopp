@@ -1,76 +1,78 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 
-function ProfileEdit() {
-  const navigate = useNavigate();
-  const [name, setName] = useState('Иван Петров');
-  const [email, setEmail] = useState('ivan@example.com');
-  const [phone, setPhone] = useState('+7 (999) 123-45-67');
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    alert('Данные сохранены!');
-    navigate('/profile');
+function Profile() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  
+  useEffect(() => {
+    getUser();
+  }, []);
+  
+  const getUser = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    setUser(user);
+    setLoading(false);
   };
-
+  
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/';
+  };
+  
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <p className="text-gray-400">Загрузка...</p>
+      </div>
+    );
+  }
+  
   return (
     <div>
       <div className="bg-gradient-to-br from-stone-800 to-stone-700 py-16">
         <div className="container mx-auto px-4 text-center text-white">
-          <h1 className="text-4xl font-light mb-4">Редактирование профиля</h1>
+          <h1 className="text-4xl font-light mb-4">Мой профиль</h1>
+          <p className="text-gray-200">{user?.user_metadata?.name || user?.email?.split('@')[0]}</p>
+          <p className="text-gray-300 text-sm mt-1">{user?.email}</p>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-12 max-w-md">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-stone-400 transition"
-              placeholder="Имя"
-            />
-          </div>
+      <div className="container mx-auto px-4 py-12 max-w-4xl">
+        <div className="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+          <Link to="/profile/edit" className="bg-white border border-gray-100 rounded-lg p-6 text-center hover:shadow-lg transition block">
+            <h3 className="font-medium mb-2">Личные данные</h3>
+            <p className="text-gray-400 text-sm mb-4">Имя, email, телефон</p>
+            <span className="text-gray-500 text-sm hover:text-stone-700 transition">
+              Редактировать →
+            </span>
+          </Link>
           
-          <div>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-stone-400 transition"
-              placeholder="Email"
-            />
-          </div>
-          
-          <div>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-stone-400 transition"
-              placeholder="Телефон"
-            />
-          </div>
-          
-          <div className="flex gap-3 pt-4">
-            <button type="submit" className="flex-1 bg-stone-800 text-white py-3 rounded-lg hover:bg-stone-700 transition">
-              Сохранить
-            </button>
-            <button type="button" onClick={() => navigate('/profile')} className="flex-1 border border-gray-300 text-gray-600 py-3 rounded-lg hover:bg-gray-50 transition">
-              Отмена
-            </button>
-          </div>
-        </form>
+          <Link to="/profile/orders" className="bg-white border border-gray-100 rounded-lg p-6 text-center hover:shadow-lg transition block">
+            <h3 className="font-medium mb-2">Мои заказы</h3>
+            <p className="text-gray-400 text-sm mb-4">История покупок</p>
+            <span className="text-gray-500 text-sm hover:text-stone-700 transition">
+              Смотреть →
+            </span>
+          </Link>
+        </div>
         
-        <div className="mt-6 text-center">
-          <button onClick={() => navigate(-1)} className="text-gray-400 text-sm hover:text-stone-700 transition">
-            ← Назад
+        <div className="mt-8 text-center space-x-4">
+          <button 
+            onClick={handleLogout}
+            className="text-red-500 text-sm hover:text-red-600 transition"
+          >
+            Выйти
           </button>
+          <span className="text-gray-300">|</span>
+          <Link to="/" className="text-gray-400 text-sm hover:text-stone-700 transition">
+            На главную
+          </Link>
         </div>
       </div>
     </div>
   );
 }
 
-export default ProfileEdit;
+export default Profile;
